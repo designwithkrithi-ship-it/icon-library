@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IconVault</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+body {
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── Topbar ── */
+#topbar {
+  position: sticky; top: 0; z-index: 200; height: 54px;
+  display: flex; align-items: center; gap: 12px; padding: 0 18px;
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+}
+#logo {
+  font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800;
+  font-size: 16px; letter-spacing: -.5px; flex-shrink: 0;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+#topbar-divider { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
+#search-wrap { position: relative; flex: 1; max-width: 360px; }
+#search-icon {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  pointer-events: none; opacity: .5;
+}
+#search {
+  width: 100%; height: 32px; padding: 0 28px 0 30px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 7px;
+  font-size: 12px; font-family: 'JetBrains Mono', monospace;
+  color: var(--text); outline: none;
+}
+#search-clear {
+  display: none; position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer; color: var(--muted);
+  font-size: 16px; line-height: 1; padding: 0;
+}
+#topbar-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#total-badge {
+  font-size: 10px; font-family: monospace; color: var(--muted);
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px; flex-shrink: 0; white-space: nowrap;
+}
+#theme-btn {
+  width: 30px; height: 30px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 1px solid var(--border);
+  cursor: pointer; color: var(--muted); font-size: 13px;
+}
+
+/* ── Body row ── */
+#body-row { display: flex; flex: 1; min-height: 0; }
+
+/* ── Sidebar ── */
+#sidebar {
+  width: 226px; flex-shrink: 0;
+  background: var(--sidebar); border-right: 1px solid var(--border);
+  padding: 16px 10px 24px;
+  position: sticky; top: 54px; height: calc(100vh - 54px); overflow-y: auto;
+}
+.section-label {
+  font-size: 8.5px; font-weight: 700; letter-spacing: 2px;
+  text-transform: uppercase; color: var(--dim); font-family: monospace;
+  padding-left: 8px; margin-bottom: 7px; margin-top: 20px;
+}
+.lib-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 9px; border-radius: 8px; margin-bottom: 2px; cursor: pointer;
+  border: 1px solid transparent; background: transparent;
+  transition: all .13s; color: var(--muted);
+}
+.lib-btn.active { color: var(--text); }
+.lib-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; transition: box-shadow .2s; }
+.lib-name { flex: 1; font-size: 12.5px; font-weight: 500; font-family: 'Bricolage Grotesque', sans-serif; }
+.lib-btn.active .lib-name { font-weight: 700; }
+.lib-count { font-size: 9.5px; font-family: monospace; color: var(--muted); }
+.sidebar-divider { height: 1px; background: var(--border); margin: 16px 0 4px; }
+.pill-row { display: flex; gap: 4px; flex-wrap: wrap; padding-left: 2px; }
+.pill {
+  padding: 4px 9px; border-radius: 6px; cursor: pointer;
+  font-size: 11px; font-family: 'JetBrains Mono', monospace; font-weight: 400;
+  border: 1.5px solid var(--border); background: transparent; color: var(--muted);
+  transition: all .13s;
+}
+.pill.active { font-weight: 700; }
+.pill.disabled { cursor: not-allowed; opacity: 0.45; }
+.hint { margin-top: 6px; padding-left: 2px; font-size: 9px; font-family: monospace; color: var(--dim); }
+.type-notice {
+  margin-top: 7px; padding: 6px 9px; border-radius: 7px;
+  font-size: 9.5px; font-family: monospace; line-height: 1.5;
+}
+.variant-btn {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 6px 9px; border-radius: 7px; margin-bottom: 1px; cursor: pointer;
+  background: transparent; border: none; color: var(--muted);
+  font-size: 11.5px; font-weight: 400; font-family: 'JetBrains Mono', monospace;
+  text-transform: capitalize; transition: all .12s; text-align: left;
+}
+.variant-btn.active { font-weight: 700; }
+.variant-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--dim); }
+.variant-btn.active .variant-dot { }
+.lib-info {
+  margin-top: 20px; padding: 10px 9px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 9px; font-size: 9.5px; font-family: monospace;
+  color: var(--muted); line-height: 1.7;
+}
+.lib-info-name { font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.lib-info a { text-decoration: none; }
+
+/* ── Main grid ── */
+#main {
+  flex: 1; padding: 20px 18px; min-width: 0;
+  overflow-y: auto; max-height: calc(100vh - 54px);
+}
+#grid-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 16px; flex-wrap: wrap;
+}
+#grid-title {
+  font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px;
+  font-weight: 800; letter-spacing: -.5px; color: var(--text); line-height: 1;
+}
+#grid-meta { font-size: 11px; color: var(--muted); font-family: monospace; }
+#active-chips { display: flex; gap: 5px; margin-left: 4px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 20px;
+  font-size: 10px; font-family: monospace;
+}
+.chip-x {
+  background: none; border: none; cursor: pointer;
+  font-size: 11px; line-height: 1; opacity: .7; padding: 0;
+}
+#grid { display: grid; gap: 7px; }
+#empty { text-align: center; padding: 80px 0; color: var(--muted); font-family: monospace; font-size: 13px; display: none; }
+
+/* ── Icon card ── */
+.icon-card {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  border-radius: 10px; border: 1px solid var(--border); background: var(--card);
+  cursor: default; transition: all .15s; position: relative; width: 100%;
+}
+.icon-slot { display: flex; align-items: center; justify-content: center; }
+.icon-label {
+  font-family: 'JetBrains Mono', monospace; font-size: 8.5px; line-height: 1.3;
+  color: var(--muted); text-align: center; width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0 4px;
+}
+.spinner {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: transparent;
+  animation: spin .6s linear infinite;
+}
+
+/* ── Modal ── */
+#modal-overlay {
+  display: none; position: fixed; inset: 0; z-index: 600;
+  background: rgba(0,0,0,.65); backdrop-filter: blur(12px);
+  align-items: center; justify-content: center; padding: 16px;
+}
+#modal-overlay.open { display: flex; }
+#modal-box {
+  border-radius: 20px; padding: 26px 22px; max-width: 380px; width: 100%;
+  position: relative;
+}
+#modal-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 28px; height: 28px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 1px solid var(--border);
+  cursor: pointer; color: var(--muted); font-size: 18px;
+  line-height: 1;
+}
+#modal-lib-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  border-radius: 20px; padding: 4px 12px; margin-bottom: 14px;
+}
+#modal-lib-dot { width: 7px; height: 7px; border-radius: 50%; }
+#modal-lib-name { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; font-family: monospace; }
+#modal-lib-license { font-size: 10px; color: var(--muted); font-family: monospace; }
+#modal-icon-name { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 3px; word-break: break-all; }
+#modal-meta { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; font-size: 10px; color: var(--muted); font-family: monospace; }
+#modal-stage {
+  border-radius: 14px; padding: 36px 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; margin-bottom: 18px; position: relative; overflow: hidden;
+  border: 1px solid var(--border); background: var(--card);
+}
+#modal-dot-grid { position: absolute; inset: 0; background-size: 20px 20px; }
+#modal-icon-preview { position: relative; line-height: 0; }
+#modal-size-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 20px;
+  font-size: 10px; font-family: monospace; font-weight: 600;
+}
+#modal-size-dot { width: 5px; height: 5px; border-radius: 50%; }
+#copy-btn {
+  width: 100%; padding: 13px 0; border-radius: 10px; border: none;
+  font-weight: 700; cursor: pointer; font-size: 14px; font-family: system-ui;
+  transition: background .2s, color .2s, outline .2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 12px; outline: none;
+}
+#modal-site-link {
+  display: block; text-align: center; font-size: 10px;
+  color: var(--muted); font-family: monospace; text-decoration: none;
+}
+#toast {
+  display: none; position: absolute; bottom: -44px; left: 50%; transform: translateX(-50%);
+  background: #111; border: 1px solid var(--border); color: #fff;
+  padding: 6px 14px; border-radius: 8px; font-size: 11px; font-family: monospace;
+  white-space: nowrap; pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Topbar -->
+  <header id="topbar">
+    <span id="logo">IconVault</span>
+    <div id="topbar-divider"></div>
+    <div id="search-wrap">
+      <svg id="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <input id="search" type="text" placeholder="Search icons…" autocomplete="off" spellcheck="false">
+      <button id="search-clear">×</button>
+    </div>
+    <div id="topbar-right">
+      <span id="total-badge"></span>
+      <button id="theme-btn">☀</button>
+    </div>
+  </header>
+
+  <div id="body-row">
+    <!-- Sidebar -->
+    <aside id="sidebar"></aside>
+
+    <!-- Main -->
+    <main id="main">
+      <div id="grid-header">
+        <h1 id="grid-title"></h1>
+        <span id="grid-meta"></span>
+        <div id="active-chips"></div>
+      </div>
+      <div id="empty"></div>
+      <div id="grid"></div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <button id="modal-close">×</button>
+    <div id="modal-lib-pill">
+      <span id="modal-lib-dot"></span>
+      <span id="modal-lib-name"></span>
+      <span id="modal-lib-license"></span>
+    </div>
+    <div id="modal-icon-name"></div>
+    <div id="modal-meta"></div>
+    <div id="modal-stage">
+      <div id="modal-dot-grid"></div>
+      <div id="modal-icon-preview"></div>
+      <div id="modal-size-pill">
+        <span id="modal-size-dot"></span>
+        <span id="modal-size-label"></span>
+      </div>
+    </div>
+    <button id="copy-btn">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Copy SVG
+    </button>
+    <a id="modal-site-link" href="#" target="_blank" rel="noopener"></a>
+    <div id="toast"></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   ICON DATA
+═══════════════════════════════════════════════════════════════ */
+const LUCIDE = ["accessibility","activity","air-vent","airplay","alarm-check","alarm-clock","alarm-clock-minus","alarm-clock-off","alarm-clock-plus","alarm-minus","alarm-plus","album","alert-circle","alert-octagon","alert-triangle","align-center","align-center-horizontal","align-center-vertical","align-end-horizontal","align-end-vertical","align-horizontal-distribute-center","align-horizontal-distribute-end","align-horizontal-distribute-start","align-horizontal-justify-center","align-horizontal-justify-end","align-horizontal-justify-start","align-horizontal-space-around","align-horizontal-space-between","align-justify","align-left","align-right","align-start-horizontal","align-start-vertical","align-vertical-distribute-center","align-vertical-distribute-end","align-vertical-distribute-start","align-vertical-justify-center","align-vertical-justify-end","align-vertical-justify-start","align-vertical-space-around","align-vertical-space-between","anchor","angry","annoyed","antenna","aperture","app-window","apple","archive","archive-restore","archive-x","area-chart","armchair","arrow-big-down","arrow-big-down-dash","arrow-big-left","arrow-big-left-dash","arrow-big-right","arrow-big-right-dash","arrow-big-up","arrow-big-up-dash","arrow-down","arrow-down-circle","arrow-down-from-line","arrow-down-left","arrow-down-left-from-circle","arrow-down-left-square","arrow-down-narrow-wide","arrow-down-right","arrow-down-right-from-circle","arrow-down-right-square","arrow-down-square","arrow-down-to-dot","arrow-down-to-line","arrow-down-up","arrow-down-wide-narrow","arrow-left","arrow-left-circle","arrow-left-from-line","arrow-left-right","arrow-left-square","arrow-left-to-line","arrow-right","arrow-right-circle","arrow-right-from-line","arrow-right-left","arrow-right-square","arrow-right-to-line","arrow-up","arrow-up-circle","arrow-up-down","arrow-up-from-dot","arrow-up-from-line","arrow-up-left","arrow-up-left-from-circle","arrow-up-left-square","arrow-up-narrow-wide","arrow-up-right","arrow-up-right-from-circle","arrow-up-right-square","arrow-up-square","arrow-up-to-line","arrow-up-wide-narrow","arrows-up-from-line","asterisk","at-sign","atom","award","axe","baby","backpack","badge","badge-alert","badge-cent","badge-check","badge-dollar-sign","badge-euro","badge-help","badge-info","badge-minus","badge-percent","badge-plus","badge-x","baggage-claim","ban","banana","banknote","bar-chart","bar-chart-2","bar-chart-3","bar-chart-4","bar-chart-horizontal","bar-chart-horizontal-big","baseline","bath","battery","battery-charging","battery-full","battery-low","battery-medium","battery-warning","beaker","bean","bed","bed-double","bed-single","beef","beer","bell","bell-dot","bell-minus","bell-off","bell-plus","bell-ring","bicycle","binary","bird","bitcoin","blend","blinds","blocks","bluetooth","bluetooth-connected","bluetooth-off","bluetooth-searching","bold","bomb","bone","book","book-audio","book-check","book-copy","book-dashed","book-down","book-headphones","book-heart","book-image","book-key","book-lock","book-marked","book-minus","book-open","book-open-check","book-open-text","book-plus","book-text","book-type","book-up","book-up-2","book-user","book-x","bookmark","bookmark-check","bookmark-minus","bookmark-plus","bookmark-x","boom-box","bot","boxes","braces","brackets","brain","brain-circuit","brain-cog","brick-wall","briefcase","briefcase-business","briefcase-medical","bring-to-front","brush","bug","bug-off","bug-play","building","building-2","bus","bus-front","cable","cable-car","calculator","calendar","calendar-check","calendar-check-2","calendar-clock","calendar-days","calendar-fold","calendar-heart","calendar-minus","calendar-minus-2","calendar-off","calendar-plus","calendar-plus-2","calendar-range","calendar-search","calendar-x","calendar-x-2","camera","camera-off","candlestick-chart","candy","candy-cane","candy-off","car","car-front","car-taxi-front","carrot","case-lower","case-sensitive","case-upper","cast","cat","check","check-check","check-circle","check-circle-2","check-square","checkered-flag","chef-hat","cherry","chevron-down","chevron-down-circle","chevron-down-square","chevron-first","chevron-last","chevron-left","chevron-left-circle","chevron-left-square","chevron-right","chevron-right-circle","chevron-right-square","chevron-up","chevron-up-circle","chevron-up-square","chevrons-down","chevrons-down-up","chevrons-left","chevrons-left-right","chevrons-right","chevrons-right-left","chevrons-up","chevrons-up-down","chrome","church","cigarette","cigarette-off","circle","circle-dashed","circle-dollar-sign","circle-dot","circle-ellipsis","circle-equal","circle-off","circle-slash","circuit-board","citrus","clapperboard","clipboard","clipboard-check","clipboard-copy","clipboard-list","clipboard-minus","clipboard-paste","clipboard-pen","clipboard-pen-line","clipboard-plus","clipboard-x","clock","cloud","cloud-cog","cloud-download","cloud-drizzle","cloud-fog","cloud-hail","cloud-lightning","cloud-moon","cloud-moon-rain","cloud-off","cloud-rain","cloud-rain-wind","cloud-snow","cloud-sun","cloud-sun-rain","cloud-upload","cloudy","clover","club","code","code-2","code-square","codepen","codesandbox","coffee","cog","coins","columns","combine","command","compass","component","computer","concierge-bell","construction","contact","container","contrast","cookie","copy","copy-check","copy-minus","copy-plus","copy-slash","copy-x","copyleft","copyright","corner-down-left","corner-down-right","corner-left-down","corner-left-up","corner-right-down","corner-right-up","corner-up-left","corner-up-right","cpu","creative-commons","credit-card","croissant","crop","cross","crosshair","crown","cuboid","cup-soda","currency","database","database-backup","database-crash","database-zap","delete","dessert","diamond","diamond-minus","diamond-percent","diamond-plus","dice-1","dice-2","dice-3","dice-4","dice-5","dice-6","dices","diff","disc","disc-2","disc-3","discord","divide","divide-circle","divide-square","dog","dollar-sign","donut","door-closed","door-open","download","download-cloud","droplet","droplets","drum","dumbbell","ear","ear-off","egg","egg-fried","egg-off","eraser","euro","expand","external-link","eye","eye-off","facebook","factory","fan","fast-forward","feather","fence","figma","file","file-archive","file-audio","file-audio-2","file-bar-chart","file-bar-chart-2","file-box","file-check","file-check-2","file-clock","file-code","file-code-2","file-cog","file-diff","file-digit","file-down","file-heart","file-image","file-json","file-json-2","file-key","file-line-chart","file-lock","file-lock-2","file-minus","file-minus-2","file-music","file-pen","file-pen-line","file-pie-chart","file-plus","file-plus-2","file-question","file-scan","file-search","file-search-2","file-slash","file-spreadsheet","file-stack","file-text","file-type","file-type-2","file-up","file-video","file-video-2","file-volume","file-volume-2","file-warning","file-x","file-x-2","files","film","filter","filter-x","fingerprint","fire-extinguisher","fish","fish-off","flag","flag-off","flame","flashlight","flashlight-off","flask-conical","flask-conical-off","flask-round","flip-horizontal","flip-horizontal-2","flip-vertical","flip-vertical-2","flower","flower-2","focus","folder","folder-archive","folder-check","folder-closed","folder-cog","folder-dot","folder-down","folder-git","folder-git-2","folder-heart","folder-input","folder-kanban","folder-key","folder-lock","folder-minus","folder-open","folder-open-dot","folder-pen","folder-plus","folder-root","folder-search","folder-search-2","folder-sync","folder-tree","folder-up","folder-x","folders","footprints","forklift","forward","frame","framer","frown","fuel","fullscreen","gamepad","gamepad-2","gantt-chart","gauge","gem","ghost","gift","git-branch","git-branch-plus","git-commit","git-compare","git-compare-arrows","git-fork","git-graph","git-merge","git-pull-request","git-pull-request-arrow","git-pull-request-closed","git-pull-request-draft","github","gitlab","globe","globe-2","goal","grab","graduation-cap","grape","grid","grip","grip-horizontal","grip-vertical","group","guitar","hand","hand-coins","hand-heart","hand-metal","handshake","hard-drive","hard-drive-download","hard-drive-upload","hard-hat","hash","haze","headphones","headset","heart","heart-crack","heart-handshake","heart-off","heart-pulse","heater","help-circle","hexagon","highlighter","history","home","hotel","hourglass","ice-cream","image","image-down","image-minus","image-off","image-plus","inbox","indent","infinity","info","instagram","italic","joystick","key","key-round","key-square","keyboard","landmark","languages","laptop","laptop-minimal","layers","layout-dashboard","layout-grid","layout-list","layout-panel-left","layout-template","leaf","library","life-buoy","lightbulb","lightbulb-off","link","link-2","link-2-off","linkedin","list","list-checks","list-end","list-filter","list-minus","list-ordered","list-plus","list-restart","list-todo","list-tree","list-video","list-x","loader","loader-2","locate","locate-fixed","locate-off","lock","lock-keyhole","lock-keyhole-open","lock-open","log-in","log-out","mail","mail-check","mail-minus","mail-open","mail-plus","mail-question","mail-search","mail-warning","mail-x","mailbox","map","map-pin","map-pin-off","maximize","maximize-2","medal","megaphone","megaphone-off","meh","menu","merge","message-circle","message-square","mic","mic-2","mic-off","microchip","microscope","milestone","milk","milk-off","minimize","minimize-2","minus","minus-circle","minus-square","monitor","monitor-check","monitor-dot","monitor-off","monitor-pause","monitor-play","monitor-speaker","monitor-stop","monitor-up","monitor-x","moon","moon-star","mountain","mountain-snow","mouse","mouse-off","mouse-pointer","mouse-pointer-2","mouse-pointer-click","move","music","music-2","music-3","music-4","navigation","navigation-2","navigation-2-off","navigation-off","network","newspaper","nfc","nut","nut-off","octagon","option","orbit","package","package-2","package-check","package-minus","package-open","package-plus","package-search","package-x","paintbrush","paintbrush-2","palette","paperclip","parentheses","pause","pause-circle","pause-octagon","pen","pen-line","pen-square","pen-tool","pencil","percent","percent-circle","percent-diamond","percent-square","phone","phone-call","phone-forwarded","phone-incoming","phone-missed","phone-off","phone-outgoing","pie-chart","pill","pin","pin-off","pipette","pizza","plane","plane-landing","plane-takeoff","play","play-circle","play-square","plug","plug-2","plug-zap","plus","plus-circle","plus-square","pocket","podcast","pointer","power","power-off","printer","projector","puzzle","pyramid","qr-code","quote","radar","radio","radio-receiver","radio-tower","receipt","rectangle-horizontal","rectangle-vertical","recycle","redo","redo-2","refresh-ccw","refresh-cw","refrigerator","regex","repeat","repeat-1","repeat-2","reply","reply-all","rewind","rocket","rocking-chair","rotate-ccw","rotate-cw","route","router","rss","ruler","save","save-all","scale","scaling","scan","search","send","send-horizontal","server","server-crash","settings","settings-2","share","share-2","sheet","shield","shield-alert","shield-check","shield-off","shield-plus","shield-x","ship","shirt","shopping-bag","shopping-basket","shopping-cart","shovel","sidebar","sidebar-close","sidebar-open","sigma","signal","signal-high","signal-low","signal-medium","signal-zero","siren","skip-back","skip-forward","skull","slack","sliders","sliders-horizontal","smartphone","smartphone-charging","smile","smile-plus","snowflake","sofa","soup","sparkle","sparkles","speaker","split","sprout","square","star","star-half","star-off","stethoscope","sticky-note","store","strikethrough","subscript","sun","sun-dim","sun-medium","sunrise","sunset","superscript","swatch","switch-camera","sword","swords","syringe","table","table-2","tablet","tag","tags","target","terminal","thermometer","thumbs-down","thumbs-up","ticket","timer","timer-off","timer-reset","toggle-left","toggle-right","tornado","trash","trash-2","tree","tree-deciduous","tree-pine","trees","trending-down","trending-up","triangle","trophy","truck","tv","tv-2","twitch","twitter","type","umbrella","umbrella-off","underline","undo","undo-2","unfold-horizontal","unfold-vertical","unlink","unlink-2","unlock","unlock-keyhole","upload","upload-cloud","usb","user","user-check","user-circle","user-circle-2","user-cog","user-minus","user-plus","user-round","user-x","users","users-round","video","video-off","voicemail","volume","volume-1","volume-2","volume-x","wallet","wallet-2","wand","wand-2","watch","waves","webcam","webhook","wifi","wifi-off","wind","wrench","x","x-circle","x-octagon","x-square","youtube","zap","zap-off","zoom-in","zoom-out"].sort();
+
+const FEATHER = ["activity","airplay","alert-circle","alert-octagon","alert-triangle","align-center","align-justify","align-left","align-right","anchor","aperture","archive","arrow-down-circle","arrow-down-left","arrow-down-right","arrow-down","arrow-left-circle","arrow-left","arrow-right-circle","arrow-right","arrow-up-circle","arrow-up-left","arrow-up-right","arrow-up","at-sign","award","bar-chart-2","bar-chart","battery-charging","battery","bell-off","bell","bluetooth","bold","book-open","book","bookmark","box","briefcase","calendar","camera-off","camera","cast","check-circle","check-square","check","chevron-down","chevron-left","chevron-right","chevron-up","chevrons-down","chevrons-left","chevrons-right","chevrons-up","chrome","circle","clipboard","clock","cloud-drizzle","cloud-lightning","cloud-off","cloud-rain","cloud-snow","cloud","code","codepen","codesandbox","coffee","columns","command","compass","copy","corner-down-left","corner-down-right","corner-left-down","corner-left-up","corner-right-down","corner-right-up","corner-up-left","corner-up-right","cpu","credit-card","crop","crosshair","database","delete","disc","divide-circle","divide-square","divide","dollar-sign","download-cloud","download","droplet","edit-2","edit-3","edit","external-link","eye-off","eye","facebook","fast-forward","feather","figma","file-minus","file-plus","file-text","file","film","filter","flag","folder-minus","folder-plus","folder","framer","frown","gift","git-branch","git-commit","git-merge","git-pull-request","github","gitlab","globe","grid","hard-drive","hash","headphones","heart","help-circle","hexagon","home","image","inbox","info","instagram","italic","key","layers","layout","life-buoy","link-2","link","linkedin","list","loader","lock","log-in","log-out","mail","map-pin","map","maximize-2","maximize","meh","menu","message-circle","message-square","mic-off","mic","minimize-2","minimize","minus-circle","minus-square","minus","monitor","moon","more-horizontal","more-vertical","move","music","navigation-2","navigation","octagon","package","paperclip","pause-circle","pause","pen-tool","percent","phone-call","phone-forwarded","phone-incoming","phone-missed","phone-off","phone-outgoing","phone","pie-chart","play-circle","play","plus-circle","plus-square","plus","pocket","power","printer","radio","refresh-ccw","refresh-cw","repeat","rewind","rotate-ccw","rotate-cw","rss","save","scissors","search","send","server","settings","share-2","share","shield-off","shield","shopping-bag","shopping-cart","shuffle","sidebar","skip-back","skip-forward","slack","slash","sliders","smartphone","smile","speaker","square","star","stop-circle","sun","sunrise","sunset","tablet","tag","target","terminal","thermometer","thumbs-down","thumbs-up","toggle-left","toggle-right","tool","trash-2","trash","trello","trending-down","trending-up","triangle","truck","tv","twitch","twitter","type","umbrella","underline","unlock","upload-cloud","upload","user-check","user-minus","user-plus","user-x","user","users","video-off","video","voicemail","volume-1","volume-2","volume-x","volume","watch","wifi-off","wifi","wind","x-circle","x-octagon","x-square","x","youtube","zap-off","zap","zoom-in","zoom-out"].sort();
+
+const HEROICONS = ["academic-cap","adjustments-horizontal","adjustments-vertical","archive-box","archive-box-arrow-down","archive-box-x-mark","arrow-down","arrow-down-circle","arrow-down-left","arrow-down-on-square","arrow-down-on-square-stack","arrow-down-right","arrow-down-tray","arrow-left","arrow-left-circle","arrow-left-end-on-rectangle","arrow-left-start-on-rectangle","arrow-long-down","arrow-long-left","arrow-long-right","arrow-long-up","arrow-path","arrow-path-rounded-square","arrow-right","arrow-right-circle","arrow-right-end-on-rectangle","arrow-right-start-on-rectangle","arrow-small-down","arrow-small-left","arrow-small-right","arrow-small-up","arrow-top-right-on-square","arrow-trending-down","arrow-trending-up","arrow-up","arrow-up-circle","arrow-up-left","arrow-up-on-square","arrow-up-on-square-stack","arrow-up-right","arrow-up-tray","arrow-uturn-down","arrow-uturn-left","arrow-uturn-right","arrow-uturn-up","at-symbol","backspace","backward","bars-2","bars-3","bars-3-bottom-left","bars-3-bottom-right","bars-3-center-left","bars-4","bars-arrow-down","bars-arrow-up","battery-0","battery-100","battery-50","beaker","bell","bell-alert","bell-slash","bell-snooze","bolt","bolt-slash","book-open","bookmark","bookmark-slash","bookmark-square","briefcase","bug-ant","building-library","building-office","building-office-2","building-storefront","cake","calculator","calendar","camera","chart-bar","chart-bar-square","chart-pie","chat-bubble-bottom-center","chat-bubble-bottom-center-text","chat-bubble-left","chat-bubble-left-ellipsis","chat-bubble-left-right","chat-bubble-oval-left","chat-bubble-oval-left-ellipsis","check","check-badge","check-circle","chevron-double-down","chevron-double-left","chevron-double-right","chevron-double-up","chevron-down","chevron-left","chevron-right","chevron-up","chevron-up-down","circle-stack","clipboard","clipboard-document","clipboard-document-check","clipboard-document-list","clock","cloud","cloud-arrow-down","cloud-arrow-up","code-bracket","code-bracket-square","cog","cog-6-tooth","cog-8-tooth","command-line","computer-desktop","cpu-chip","credit-card","cube","cube-transparent","currency-dollar","currency-euro","currency-pound","currency-rupee","currency-yen","cursor-arrow-rays","cursor-arrow-ripple","device-phone-mobile","device-tablet","document","document-arrow-down","document-arrow-up","document-chart-bar","document-check","document-duplicate","document-magnifying-glass","document-minus","document-plus","document-text","ellipsis-horizontal","ellipsis-horizontal-circle","ellipsis-vertical","envelope","envelope-open","exclamation-circle","exclamation-triangle","eye","eye-dropper","eye-slash","face-frown","face-smile","film","finger-print","fire","flag","folder","folder-arrow-down","folder-minus","folder-open","folder-plus","forward","funnel","gif","gift","gift-top","globe-alt","globe-americas","globe-asia-australia","globe-europe-africa","hand-raised","hand-thumb-down","hand-thumb-up","hashtag","heart","home","home-modern","identification","inbox","inbox-arrow-down","inbox-stack","information-circle","key","language","light-bulb","link","list-bullet","lock-closed","lock-open","magnifying-glass","magnifying-glass-circle","magnifying-glass-minus","magnifying-glass-plus","map","map-pin","minus","minus-circle","minus-small","moon","musical-note","newspaper","no-symbol","paint-brush","paper-airplane","paper-clip","pause","pause-circle","pencil","pencil-square","phone","phone-arrow-down-left","phone-arrow-up-right","phone-x-mark","photo","play","play-circle","play-pause","plus","plus-circle","plus-small","power","presentation-chart-bar","presentation-chart-line","printer","puzzle-piece","qr-code","question-mark-circle","queue-list","radio","rectangle-group","rectangle-stack","rss","scale","scissors","server","server-stack","share","shield-check","shield-exclamation","shopping-bag","shopping-cart","signal","signal-slash","slash","sparkles","speaker-wave","speaker-x-mark","square-2-stack","square-3-stack-3d","squares-2x2","squares-plus","star","stop","stop-circle","sun","swatch","table-cells","tag","ticket","trash","trophy","truck","tv","user","user-circle","user-group","user-minus","user-plus","variable","video-camera","video-camera-slash","viewfinder-circle","wallet","wifi","window","wrench","wrench-screwdriver","x-circle","x-mark"].sort();
+
+const PHOSPHOR_BASE = ["address-book","airplane","alarm","alien","anchor","aperture","archive","arrow-arc-left","arrow-arc-right","arrow-bend-down-left","arrow-bend-down-right","arrow-bend-left-down","arrow-bend-right-down","arrow-bend-up-left","arrow-bend-up-right","arrow-circle-down","arrow-circle-left","arrow-circle-right","arrow-circle-up","arrow-clockwise","arrow-counter-clockwise","arrow-down","arrow-down-left","arrow-down-right","arrow-fat-down","arrow-fat-left","arrow-fat-right","arrow-fat-up","arrow-left","arrow-line-down","arrow-line-left","arrow-line-right","arrow-line-up","arrow-right","arrow-square-down","arrow-square-left","arrow-square-out","arrow-square-right","arrow-square-up","arrow-u-down-left","arrow-u-down-right","arrow-u-left-down","arrow-u-left-up","arrow-u-right-down","arrow-u-right-up","arrow-u-up-left","arrow-u-up-right","arrow-up","arrow-up-left","arrow-up-right","arrows-clockwise","arrows-counter-clockwise","arrows-down-up","arrows-horizontal","arrows-in","arrows-in-cardinal","arrows-in-line-horizontal","arrows-in-line-vertical","arrows-in-simple","arrows-left-right","arrows-merge","arrows-out","arrows-out-cardinal","arrows-out-line-horizontal","arrows-out-line-vertical","arrows-out-simple","arrows-split","arrows-vertical","article","asterisk","at","atom","baby","backpack","backspace","bag","bag-simple","bandaids","bank","barbell","barcode","battery-charging","battery-empty","battery-full","battery-high","battery-low","battery-medium","battery-warning","bed","bell","bell-ringing","bell-simple","bell-simple-ringing","bell-simple-slash","bell-slash","bell-z","bicycle","binoculars","bird","bluetooth","bluetooth-connected","bluetooth-slash","bluetooth-x","bold","book","book-bookmark","book-open","bookmark","bookmarks","books","bounding-box","brain","briefcase","broadcast","browser","browsers","bug","buildings","bus","butterfly","cactus","cake","calculator","calendar","calendar-blank","camera","car","cardholder","caret-circle-double-down","caret-circle-double-left","caret-circle-double-right","caret-circle-double-up","caret-circle-down","caret-circle-left","caret-circle-right","caret-circle-up","caret-double-down","caret-double-left","caret-double-right","caret-double-up","caret-down","caret-left","caret-right","caret-up","chart-bar","chart-bar-horizontal","chart-donut","chart-line","chart-line-up","chart-pie","chart-pie-slice","chart-scatter","chat","chat-centered","chat-centered-dots","chat-centered-text","chat-circle","chat-circle-dots","chat-circle-text","chat-dots","chat-teardrop","chat-teardrop-dots","chat-teardrop-text","chat-text","chats","chats-circle","chats-teardrop","check","check-circle","check-fat","check-square","checks","circle","circle-dashed","circle-half","circle-half-tilt","circle-notch","circles-four","circles-three","circles-three-plus","clipboard","clipboard-text","clock","clock-afternoon","clock-clockwise","clock-counter-clockwise","cloud","cloud-arrow-down","cloud-arrow-up","cloud-check","cloud-fog","cloud-lightning","cloud-moon","cloud-rain","cloud-slash","cloud-snow","cloud-sun","cloud-warning","cloud-x","code","code-block","code-simple","coffee","coin","coins","columns","command","compass","computer-tower","confetti","contacts","copy","copyright","corners-in","corners-out","couch","cpu","credit-card","crop","cross","crosshair","crown","crown-simple","cube","currency-btc","currency-circle-dollar","currency-dollar","currency-dollar-simple","currency-eth","currency-eur","currency-gbp","currency-inr","currency-jpy","cursor","cursor-click","cursor-text","database","desktop","desktop-tower","detective","device-mobile","device-tablet","diamond","disc","divide","dog","door","dots-nine","dots-six","dots-three","dots-three-circle","dots-three-circle-vertical","dots-three-outline","dots-three-outline-vertical","dots-three-vertical","download","drop","drop-half","ear","egg","eject","envelope","envelope-open","envelope-simple","envelope-simple-open","eraser","eye","eye-closed","eye-slash","eyedropper","eyedropper-sample","eyeglasses","face-mask","faders","faders-horizontal","fast-forward","file","file-archive","file-arrow-down","file-arrow-up","file-audio","file-cloud","file-code","file-css","file-csv","file-doc","file-html","file-image","file-jpg","file-js","file-jsx","file-lock","file-minus","file-pdf","file-plus","file-png","file-ppt","file-py","file-sql","file-svg","file-text","file-ts","file-tsx","file-txt","file-video","file-vue","file-x","file-xls","file-zip","files","fingerprint","fire","fire-simple","first-aid","first-aid-kit","flag","flag-banner","flag-checkered","flag-pennant","floppy-disk","floppy-disk-back","folder","folder-lock","folder-minus","folder-notch","folder-notch-minus","folder-notch-open","folder-notch-plus","folder-open","folder-plus","folder-simple","folder-star","folder-user","fork-knife","frame-corners","funnel","game-controller","gear","gear-fine","gear-six","gender-female","gender-male","ghost","gif","gift","git-branch","git-commit","git-diff","git-fork","git-merge","git-pull-request","github-logo","gitlab-logo","globe","globe-hemisphere-east","globe-hemisphere-west","globe-simple","globe-stand","google-chrome-logo","google-logo","gradient","graduation-cap","graph","grid-four","grid-nine","hand","hand-coins","hand-fist","hand-grabbing","hand-heart","hand-palm","hand-pointing","hand-waving","handbag","hard-drive","hard-drives","hash","headphones","heart","heart-break","heart-half","heartbeat","hexagon","house","house-line","house-simple","identification-badge","identification-card","image","image-broken","image-square","infinity","info","instagram-logo","intersect","kanban","key","key-return","keyboard","knife","ladder","lamp","laptop","layers","layout","leaf","lightbulb","lightbulb-filament","lightning","lightning-slash","link","link-break","link-simple","link-simple-break","link-simple-horizontal","link-simple-horizontal-break","linkedin-logo","list","list-bullets","list-checks","list-dashes","list-numbers","list-plus","lock","lock-key","lock-key-open","lock-laminated","lock-laminated-open","lock-open","lock-simple","lock-simple-open","magic-wand","magnet","magnifying-glass","magnifying-glass-minus","magnifying-glass-plus","map-pin","map-pin-line","map-trifold","marker-circle","medal","megaphone","megaphone-simple","microphone","microphone-slash","microphone-stage","minus","minus-circle","minus-square","money","monitor","monitor-play","moon","moon-stars","mountains","mouse","music-note","music-notes","music-notes-plus","music-notes-simple","navigation-arrow","newspaper","note","note-blank","note-pencil","notebook","notepad","nut","octagon","option","package","paint-brush","paint-brush-broad","paint-bucket","paint-roller","palette","paperclip","parachute","paragraph","password","path","paw-print","peace","pencil","pencil-circle","pencil-line","pencil-ruler","pencil-simple","pencil-simple-line","phone","phone-call","phone-disconnect","phone-incoming","phone-outgoing","phone-slash","phone-x","pi","piano-keys","piggy-bank","pill","pinterest-logo","placeholder","planet","plant","play","play-circle","play-pause","plug","plug-charging","plugs","plugs-connected","plus","plus-circle","plus-minus","plus-square","polygon","power","printer","prohibit","prohibit-inset","projector-screen","projector-screen-chart","push-pin","push-pin-simple","push-pin-simple-slash","push-pin-slash","puzzle-piece","question","queue","quotes","radical","radio","radio-button","rainbow","receipt","record","rectangle","recycle","reddit-logo","repeat","repeat-once","rewind","robot","rocket","rocket-launch","rows","rss","ruler","scales","scissors","seal","seal-check","seal-percent","seal-question","seal-warning","selection","selection-all","selection-background","selection-foreground","selection-inverse","selection-minus","selection-plus","selection-slash","share","share-fat","share-network","shield","shield-check","shield-checkered","shield-chevron","shield-plus","shield-slash","shield-star","shield-warning","shirt","shuffle","sidebar","sidebar-simple","sigma","sign-in","sign-out","signature","skip-back","skip-back-circle","skip-forward","skip-forward-circle","skull","slack-logo","sliders","sliders-horizontal","smiley","smiley-angry","smiley-blank","smiley-meh","smiley-nervous","smiley-sad","smiley-sticker","smiley-wink","smiley-x-eyes","snapchat-logo","snowflake","sort-ascending","sort-descending","soundcloud-logo","spade","sparkle","speaker-high","speaker-low","speaker-none","speaker-slash","speaker-simple-high","speaker-simple-low","speaker-simple-none","speaker-simple-slash","speaker-simple-x","speaker-x","spinner","spotify-logo","square","square-half","squares-four","stack","stack-simple","stamp","star","star-four","star-half","sticker","stop","stop-circle","storefront","strategy","student","sun","sun-dim","sun-horizon","sunglasses","swap","swatches","sword","syringe","table","tabs","tag","tag-chevron","tag-simple","target","telegram-logo","television","television-simple","terminal","terminal-window","test-tube","text-aa","text-align-center","text-align-justify","text-align-left","text-align-right","text-b","text-columns","text-h","text-h-five","text-h-four","text-h-one","text-h-six","text-h-three","text-h-two","text-italic","text-strikethrough","text-subscript","text-superscript","text-t","text-underline","thermometer","thermometer-cold","thermometer-hot","thermometer-simple","thumbs-down","thumbs-up","ticket","tiktok-logo","timer","toggle-left","toggle-right","toolbox","tooth","tornado","tote","tote-simple","traffic-cone","traffic-sign","traffic-signal","train","train-regional","train-simple","translate","trash","trash-simple","tray","tree","tree-evergreen","tree-palm","tree-structure","trend-down","trend-up","triangle","trophy","truck","twitch-logo","twitter-logo","umbrella","umbrella-simple","upload","user","user-check","user-circle","user-focus","user-gear","user-list","user-minus","user-plus","user-rectangle","user-square","user-switch","users","users-four","users-three","vault","vibrate","video","video-camera","video-camera-slash","voicemail","warning","warning-circle","warning-diamond","warning-octagon","watch","webcam","wifi-high","wifi-low","wifi-medium","wifi-none","wifi-slash","wifi-x","wind","wrench","x","x-circle","x-square","yin-yang","youtube-logo"].sort();
+
+const MATERIAL = ["home","search","settings","favorite","star","person","notifications","menu","close","add","remove","delete","edit","save","share","more_vert","more_horiz","check","clear","arrow_back","arrow_forward","arrow_upward","arrow_downward","expand_more","expand_less","chevron_left","chevron_right","visibility","visibility_off","lock","lock_open","email","phone","message","chat","send","inbox","drafts","attachment","link","image","photo","camera","camera_alt","videocam","mic","mic_off","volume_up","volume_off","volume_down","play_arrow","pause","stop","skip_next","skip_previous","replay","shuffle","repeat","library_music","music_note","album","equalizer","radio","speaker","headset","headphones","devices","computer","smartphone","tablet","tv","print","keyboard","mouse","storage","memory","usb","wifi","wifi_off","bluetooth","bluetooth_connected","signal_cellular_alt","battery_full","battery_alert","battery_charging_full","power","flash_on","brightness_high","brightness_low","contrast","palette","brush","format_paint","style","text_format","format_bold","format_italic","format_underlined","format_list_bulleted","format_list_numbered","format_align_left","format_align_center","format_align_right","format_align_justify","table_chart","bar_chart","pie_chart","show_chart","timeline","trending_up","trending_down","analytics","assessment","report","folder","folder_open","create_new_folder","insert_drive_file","file_copy","download","upload","cloud","cloud_upload","cloud_download","cloud_done","cloud_off","backup","sync","update","history","schedule","today","date_range","access_time","alarm","timer","hourglass_empty","event","event_available","location_on","place","map","navigation","near_me","gps_fixed","explore","directions","directions_car","directions_bus","directions_walk","flight","hotel","restaurant","local_cafe","store","shopping_cart","shopping_bag","payment","account_balance","account_balance_wallet","credit_card","attach_money","money","currency_exchange","work","business","business_center","assignment","task","checklist","fact_check","rule","verified","security","privacy_tip","admin_panel_settings","manage_accounts","group","groups","people","person_add","person_remove","contacts","badge","account_circle","face","mood","mood_bad","sentiment_satisfied","sentiment_neutral","sentiment_dissatisfied","thumb_up","thumb_down","star_half","star_border","grade","new_releases","label","bookmark","bookmarks","flag","outlined_flag","report_problem","error","warning","info","help","question_mark","lightbulb","tips_and_updates","auto_awesome","bolt","nightlight","wb_sunny","cloud_queue","water","waves","air","eco","nature","park","fitness_center","sports","pool","local_activity","movie","live_tv","games","sports_esports","toys","accessibility","health_and_safety","medical_services","local_hospital","medication","vaccines","science","biotech","psychology","engineering","construction","build","handyman","plumbing","roofing","inventory","category","tag","sell","discount","local_offer","loyalty","redeem","card_giftcard","volunteer_activism","support","help_center","forum","question_answer","announcement","campaign","language","translate","public","newspaper","article","rss_feed","qr_code","qr_code_2","code","terminal","data_object","api","webhook","extension","bug_report","rocket_launch","satellite","sensors","loop","autorenew","refresh","login","logout","key","vpn_key","password","fingerprint","manage_search","travel_explore","open_in_new","fullscreen","fullscreen_exit","zoom_in","zoom_out","crop","rotate_right","rotate_left","flip","tune","filter_list","sort","view_list","view_module","grid_view","dashboard","space_dashboard","widgets","window","tab","layers","notifications_active","notifications_off","wifi_calling","cell_tower","router","lan","hub","cable","nfc","cast","desktop_mac","laptop_mac","phone_iphone","tablet_mac","watch","point_of_sale","barcode","power_off","power_settings_new","electrical_services","solar_power","wind_power","water_drop","thermostat","ac_unit","sunny","foggy","rainy","snowing","thunderstorm","tornado","cyclone","umbrella","beach_access","forest","grass","yard","spa","agriculture","pets","coffee","liquor","cake","icecream","fastfood","ramen_dining","celebration","draw","auto_fix_high","format_shapes","texture","gradient","lens","colorize","invert_colors","color_lens","flare","exposure","panorama","portrait","landscape","slideshow","theaters","video_library","ondemand_video","screen_share","present_to_all"].sort();
+
+/* ═══════════════════════════════════════════════════════════════
+   SOURCES & TYPE MAP
+═══════════════════════════════════════════════════════════════ */
+const TYPE_VARIANT_MAP = {
+  lucide:    { line: null,      filled: null      },
+  feather:   { line: null,      filled: null      },
+  heroicons: { line: "outline", filled: "solid"   },
+  phosphor:  { line: "regular", filled: "fill"    },
+  material:  { line: "outlined",filled: null      },
+};
+
+const SOURCES = {
+  lucide:   { id:"lucide",   label:"Lucide",          license:"MIT",        repo:"lucide-icons/lucide",         siteUrl:"https://lucide.dev/icons/",     color:"#f97316", icons:LUCIDE,        variants:null,                                                        defaultVariant:null,      typeSupport:{line:true,filled:false}, svgUrl:(n)=>`https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${n}.svg` },
+  feather:  { id:"feather",  label:"Feather",         license:"MIT",        repo:"feathericons/feather",        siteUrl:"https://feathericons.com/",      color:"#10b981", icons:FEATHER,       variants:null,                                                        defaultVariant:null,      typeSupport:{line:true,filled:false}, svgUrl:(n)=>`https://cdn.jsdelivr.net/npm/feather-icons@latest/dist/icons/${n}.svg` },
+  heroicons:{ id:"heroicons",label:"Heroicons",        license:"MIT",        repo:"tailwindlabs/heroicons",      siteUrl:"https://heroicons.com/",         color:"#818cf8", icons:HEROICONS,     variants:["outline","solid"],                                         defaultVariant:"outline", typeSupport:{line:true,filled:true},  svgUrl:(n,v="outline")=>`https://cdn.jsdelivr.net/npm/heroicons@latest/24/${v}/${n}.svg` },
+  phosphor: { id:"phosphor", label:"Phosphor",        license:"MIT",        repo:"phosphor-icons/core",         siteUrl:"https://phosphoricons.com/",     color:"#e879f9", icons:PHOSPHOR_BASE, variants:["thin","light","regular","bold","fill","duotone"],           defaultVariant:"regular", typeSupport:{line:true,filled:true},  svgUrl:(n,w="regular")=>{ const s=w==="regular"?"":`-${w}`; return `https://cdn.jsdelivr.net/npm/@phosphor-icons/core@latest/assets/${w}/${n}${s}.svg`; } },
+  material: { id:"material", label:"Material Symbols",license:"Apache 2.0", repo:"google/material-design-icons",siteUrl:"https://fonts.google.com/icons", color:"#38bdf8", icons:MATERIAL,      variants:["outlined","rounded","sharp"],                              defaultVariant:"outlined", typeSupport:{line:true,filled:false}, svgUrl:(n,v="outlined")=>`https://fonts.gstatic.com/s/i/short-term/release/materialsymbols${v}/${n}/default/24px.svg` },
+};
+
+const TOTAL_ICONS = Object.values(SOURCES).reduce((s,x)=>s+x.icons.length,0);
+
+/* ═══════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════ */
+const state = {
+  activeId: "lucide",
+  variants: {},           // { [libId]: variantString }
+  search: "",
+  dark: true,
+  filterType: null,       // "line" | "filled" | null
+  filterThickness: null,  // "1" | "1.5" | "2" | null
+  filterSize: 24,         // number
+  selectedItem: null,
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════════════════════════ */
+const CACHE = new Map();
+
+async function fetchSvg(url) {
+  if (CACHE.has(url)) return CACHE.get(url);
+  try {
+    const r = await fetch(url);
+    if (!r.ok) { CACHE.set(url, null); return null; }
+    const t = await r.text();
+    const v = t.includes("<svg") ? t : null;
+    CACHE.set(url, v); return v;
+  } catch { CACHE.set(url, null); return null; }
+}
+
+function applyThickness(svgText, thickness) {
+  if (!svgText || !thickness) return svgText;
+  let result = svgText.replace(/stroke-width="[^"]*"/g, `stroke-width="${thickness}"`);
+  if (result === svgText) {
+    result = svgText.replace(/<(path|circle|rect|line|polyline|polygon|ellipse|g)(\s[^>]*?)(\/?>)/g, (m, tag, attrs, close) => {
+      if (/stroke\s*=\s*"(?!none)/.test(attrs)) return `<${tag}${attrs} stroke-width="${thickness}"${close}`;
+      return m;
+    });
+  }
+  return result;
+}
+
+function resolveVariant(srcId, manualVariant, filterType) {
+  if (!filterType) return manualVariant;
+  const mapped = TYPE_VARIANT_MAP[srcId]?.[filterType];
+  return mapped || manualVariant;
+}
+
+function getCurVariant() {
+  const src = SOURCES[state.activeId];
+  const manual = state.variants[state.activeId] ?? src.defaultVariant ?? src.variants?.[0];
+  return resolveVariant(state.activeId, manual, state.filterType);
+}
+
+function getFilteredIcons() {
+  const src = SOURCES[state.activeId];
+  if (!state.search.trim()) return src.icons;
+  const q = state.search.toLowerCase().replace(/\s/g, "");
+  return src.icons.filter(n => n.replace(/[-_]/g, "").toLowerCase().includes(q));
+}
+
+async function copySvgText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta); return ok;
+  } catch { return false; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME
+═══════════════════════════════════════════════════════════════ */
+const THEMES = {
+  dark:  { "--bg":"#0b0d11","--sidebar":"#0e1016","--panel":"#11141a","--card":"#181b24","--border":"#22262f","--text":"#edf0f7","--muted":"#5c6479","--dim":"#2a2f3e" },
+  light: { "--bg":"#f0f2f8","--sidebar":"#ffffff","--panel":"#ffffff","--card":"#ffffff","--border":"#e0e3ef","--text":"#0d0f16","--muted":"#7880a0","--dim":"#c8ccd8" },
+};
+
+function applyTheme() {
+  const vars = state.dark ? THEMES.dark : THEMES.light;
+  for (const [k,v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+  const src = SOURCES[state.activeId];
+  document.getElementById("topbar").style.background = state.dark
+    ? "rgba(11,13,17,.92)" : "rgba(240,242,248,.92)";
+  document.getElementById("theme-btn").textContent = state.dark ? "☀" : "◑";
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════════════════════════ */
+function updateTopbar() {
+  const src = SOURCES[state.activeId];
+  const logo = document.getElementById("logo");
+  logo.style.background = `linear-gradient(135deg,${src.color},${src.color}77)`;
+  logo.style.webkitBackgroundClip = "text";
+  logo.style.webkitTextFillColor = "transparent";
+  document.getElementById("total-badge").textContent = `${TOTAL_ICONS.toLocaleString()} icons · 5 libraries`;
+  const icons = getFilteredIcons();
+  const searchEl = document.getElementById("search");
+  searchEl.placeholder = `Search ${src.label} (${icons.length.toLocaleString()})`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════════════════ */
+function renderSidebar() {
+  const src = SOURCES[state.activeId];
+  const curVariant = getCurVariant();
+  const typeNotSupported = state.filterType && !src.typeSupport[state.filterType];
+
+  let html = `<div class="section-label">Libraries</div>`;
+
+  for (const s of Object.values(SOURCES)) {
+    const isActive = state.activeId === s.id;
+    const border = isActive ? `1px solid ${s.color}44` : "1px solid transparent";
+    const bg = isActive ? `${s.color}12` : "transparent";
+    const dotGlow = isActive ? `0 0 8px ${s.color}` : "none";
+    const nameWeight = isActive ? 700 : 500;
+    const nameColor = isActive ? "var(--text)" : "var(--muted)";
+    html += `
+      <button class="lib-btn${isActive?" active":""}" data-lib="${s.id}"
+        style="border:${border};background:${bg};">
+        <span class="lib-dot" style="background:${s.color};box-shadow:${dotGlow}"></span>
+        <span class="lib-name" style="font-weight:${nameWeight};color:${nameColor}">${s.label}</span>
+        <span class="lib-count">${s.icons.length.toLocaleString()}</span>
+      </button>`;
+  }
+
+  html += `<div class="sidebar-divider"></div>`;
+
+  // Type filter
+  html += `<div class="section-label">Type</div>
+    <div class="pill-row">`;
+  for (const opt of [{label:"Line",value:"line"},{label:"Filled",value:"filled"}]) {
+    const isActive = state.filterType === opt.value;
+    const isDisabled = !src.typeSupport[opt.value];
+    const border = isActive ? `1.5px solid ${src.color}` : "1.5px solid var(--border)";
+    const bg = isActive ? src.color+"22" : "transparent";
+    const color = isActive ? src.color : isDisabled ? "var(--dim)" : "var(--muted)";
+    html += `<button class="pill${isActive?" active":""}${isDisabled?" disabled":""}"
+      data-filter="type" data-value="${opt.value}"
+      style="border:${border};background:${bg};color:${color};opacity:${isDisabled?.45:1}"
+      title="${isDisabled?"Not supported by this library":opt.label}">${opt.label}</button>`;
+  }
+  html += `</div>`;
+
+  if (typeNotSupported) {
+    html += `<div class="type-notice" style="background:${src.color}10;border:1px solid ${src.color}30;color:${src.color}">
+      ${state.filterType === "filled" ? `${src.label} is line-only — no filled variant` : `${src.label} has no line-only variant`}
+    </div>`;
+  }
+
+  // Thickness filter
+  html += `<div class="section-label">Thickness</div>
+    <div class="pill-row">`;
+  for (const v of ["1","1.5","2"]) {
+    const isActive = state.filterThickness === v;
+    const border = isActive ? `1.5px solid ${src.color}` : "1.5px solid var(--border)";
+    const bg = isActive ? src.color+"22" : "transparent";
+    const color = isActive ? src.color : "var(--muted)";
+    html += `<button class="pill${isActive?" active":""}" data-filter="thickness" data-value="${v}"
+      style="border:${border};background:${bg};color:${color}">${v}px</button>`;
+  }
+  html += `</div><div class="hint">Overrides stroke-width on line icons</div>`;
+
+  // Size filter
+  html += `<div class="section-label">Size</div>
+    <div class="pill-row">`;
+  for (const v of [16,20,24,32,40]) {
+    const isActive = state.filterSize === v;
+    const border = isActive ? `1.5px solid ${src.color}` : "1.5px solid var(--border)";
+    const bg = isActive ? src.color+"22" : "transparent";
+    const color = isActive ? src.color : "var(--muted)";
+    html += `<button class="pill${isActive?" active":""}" data-filter="size" data-value="${v}"
+      style="border:${border};background:${bg};color:${color}">${v}</button>`;
+  }
+  html += `</div><div class="hint">Preview size in grid</div>`;
+
+  html += `<div class="sidebar-divider"></div>`;
+
+  // Variant / Weight
+  if (src.variants) {
+    const label = src.id === "phosphor" ? "Weight" : "Variant";
+    html += `<div class="section-label">${label}</div>`;
+    for (const v of src.variants) {
+      const isA = curVariant === v;
+      const bg = isA ? src.color+"18" : "transparent";
+      const color = isA ? src.color : "var(--muted)";
+      const weight = isA ? 700 : 400;
+      const dotColor = isA ? src.color : "var(--dim)";
+      html += `<button class="variant-btn${isA?" active":""}" data-variant="${v}"
+        style="background:${bg};color:${color};font-weight:${weight}">
+        <span class="variant-dot" style="background:${dotColor}"></span>${v}
+      </button>`;
+    }
+  }
+
+  // Info card
+  html += `
+    <div class="lib-info">
+      <div class="lib-info-name">${src.label}</div>
+      <div>License: ${src.license}</div>
+      <a href="https://github.com/${src.repo}" target="_blank" rel="noopener" style="color:${src.color}">↗ GitHub</a>
+    </div>`;
+
+  document.getElementById("sidebar").innerHTML = html;
+
+  // Bind sidebar events
+  document.querySelectorAll(".lib-btn").forEach(btn => {
+    btn.addEventListener("click", () => switchLib(btn.dataset.lib));
+    btn.addEventListener("mouseenter", () => { if (!btn.classList.contains("active")) btn.style.background = "var(--card)"; });
+    btn.addEventListener("mouseleave", () => { if (!btn.classList.contains("active")) btn.style.background = "transparent"; });
+  });
+
+  document.querySelectorAll(".pill[data-filter]").forEach(btn => {
+    if (btn.classList.contains("disabled")) return;
+    btn.addEventListener("click", () => {
+      const f = btn.dataset.filter, v = btn.dataset.value;
+      if (f === "type") {
+        const next = state.filterType === v ? null : v;
+        state.filterType = next;
+        if (next && TYPE_VARIANT_MAP[state.activeId]?.[next]) {
+          state.variants = { ...state.variants, [state.activeId]: TYPE_VARIANT_MAP[state.activeId][next] };
+        }
+      } else if (f === "thickness") {
+        state.filterThickness = state.filterThickness === v ? null : v;
+      } else if (f === "size") {
+        state.filterSize = parseInt(v);
+      }
+      renderSidebar();
+      renderGrid();
+      updateTopbar();
+      updateGridHeader();
+    });
+    btn.addEventListener("mouseenter", () => { if (!btn.classList.contains("active")) btn.style.background = "var(--card)"; });
+    btn.addEventListener("mouseleave", () => { if (!btn.classList.contains("active")) btn.style.background = "transparent"; });
+  });
+
+  document.querySelectorAll(".variant-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.variants = { ...state.variants, [state.activeId]: btn.dataset.variant };
+      state.filterType = null;
+      renderSidebar();
+      renderGrid();
+      updateGridHeader();
+    });
+    btn.addEventListener("mouseenter", () => { if (!btn.classList.contains("active")) btn.style.background = "var(--card)"; });
+    btn.addEventListener("mouseleave", () => { if (!btn.classList.contains("active")) btn.style.background = "transparent"; });
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   GRID HEADER
+═══════════════════════════════════════════════════════════════ */
+function updateGridHeader() {
+  const src = SOURCES[state.activeId];
+  const curVariant = getCurVariant();
+  const icons = getFilteredIcons();
+
+  document.getElementById("grid-title").textContent = src.label;
+  document.getElementById("grid-meta").textContent =
+    `${icons.length.toLocaleString()} ${state.search ? `results for "${state.search}"` : "icons"}${curVariant ? ` · ${curVariant}` : ""}`;
+
+  const chips = document.getElementById("active-chips");
+  chips.innerHTML = "";
+
+  const addChip = (label, onClear) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.style.cssText = `background:${src.color}18;border:1px solid ${src.color}44;color:${src.color}`;
+    chip.textContent = label;
+    const x = document.createElement("button");
+    x.className = "chip-x"; x.textContent = "×"; x.style.color = src.color;
+    x.addEventListener("click", onClear);
+    chip.appendChild(x);
+    chips.appendChild(chip);
+  };
+
+  if (state.filterType) addChip(state.filterType, () => { state.filterType = null; renderSidebar(); renderGrid(); updateGridHeader(); });
+  if (state.filterThickness) addChip(`${state.filterThickness}px stroke`, () => { state.filterThickness = null; renderSidebar(); renderGrid(); updateGridHeader(); });
+  if (state.filterSize !== 24) addChip(`${state.filterSize}px size`, () => { state.filterSize = 24; renderSidebar(); renderGrid(); updateTopbar(); updateGridHeader(); });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ICON CARD
+═══════════════════════════════════════════════════════════════ */
+function createIconCard(name, src, variant, filterSize, filterThickness) {
+  const cardPad = filterSize <= 16 ? 12 : filterSize <= 24 ? 14 : filterSize <= 32 ? 16 : 18;
+
+  const card = document.createElement("button");
+  card.className = "icon-card";
+  card.title = name;
+  card.style.cssText = `padding:${cardPad}px 6px ${cardPad-4}px;`;
+  card._rawSvg = null;
+
+  const slot = document.createElement("div");
+  slot.className = "icon-slot";
+  slot.style.cssText = `width:${filterSize}px;height:${filterSize}px;`;
+
+  // Spinner placeholder
+  const spinner = document.createElement("div");
+  spinner.className = "spinner";
+  spinner.style.borderTopColor = src.color;
+  slot.appendChild(spinner);
+
+  const label = document.createElement("span");
+  label.className = "icon-label";
+  label.textContent = name.replace(/[-_]/g, " ");
+
+  card.appendChild(slot);
+  card.appendChild(label);
+
+  // Lazy load via IntersectionObserver
+  const observer = new IntersectionObserver(entries => {
+    if (!entries[0].isIntersecting) return;
+    observer.disconnect();
+    fetchSvg(src.svgUrl(name, variant)).then(raw => {
+      if (!raw) { slot.innerHTML = `<span style="font-size:10px;opacity:.3">—</span>`; return; }
+      card._rawSvg = raw;
+      card.style.cursor = "pointer";
+      const sized = raw
+        .replace(/\s+width="[^"]*"/, ` width="${filterSize}"`)
+        .replace(/\s+height="[^"]*"/, ` height="${filterSize}"`);
+      const preview = applyThickness(sized, filterThickness);
+      slot.innerHTML = `<div style="width:${filterSize}px;height:${filterSize}px;color:${src.color};line-height:0">${preview}</div>`;
+    });
+  }, { rootMargin: "500px" });
+  observer.observe(card);
+
+  card.addEventListener("click", () => {
+    if (card._rawSvg) openModal({ src, name, variant, svg: card._rawSvg });
+  });
+
+  card.addEventListener("mouseenter", () => {
+    if (!card._rawSvg) return;
+    card.style.borderColor = src.color + "88";
+    card.style.background = src.color + "10";
+    card.style.transform = "translateY(-1px)";
+    card.style.boxShadow = `0 4px 14px ${src.color}22`;
+  });
+  card.addEventListener("mouseleave", () => {
+    card.style.borderColor = "var(--border)";
+    card.style.background = "var(--card)";
+    card.style.transform = "";
+    card.style.boxShadow = "";
+  });
+
+  return card;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   GRID
+═══════════════════════════════════════════════════════════════ */
+function renderGrid() {
+  const src = SOURCES[state.activeId];
+  const curVariant = getCurVariant();
+  const icons = getFilteredIcons();
+  const minCard = state.filterSize <= 16 ? 72 : state.filterSize <= 24 ? 86 : state.filterSize <= 32 ? 96 : 110;
+
+  const grid = document.getElementById("grid");
+  const empty = document.getElementById("empty");
+  grid.innerHTML = "";
+
+  if (icons.length === 0) {
+    empty.textContent = `No icons match "${state.search}"`;
+    empty.style.display = "block";
+    grid.style.display = "none";
+    return;
+  }
+
+  empty.style.display = "none";
+  grid.style.display = "grid";
+  grid.style.gridTemplateColumns = `repeat(auto-fill, minmax(${minCard}px, 1fr))`;
+
+  const frag = document.createDocumentFragment();
+  for (const name of icons) {
+    frag.appendChild(createIconCard(name, src, curVariant, state.filterSize, state.filterThickness));
+  }
+  grid.appendChild(frag);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LIB SWITCH
+═══════════════════════════════════════════════════════════════ */
+function switchLib(id) {
+  state.activeId = id;
+  state.search = "";
+  document.getElementById("search").value = "";
+  document.getElementById("search-clear").style.display = "none";
+  document.getElementById("main").scrollTop = 0;
+  applyTheme();
+  updateTopbar();
+  renderSidebar();
+  renderGrid();
+  updateGridHeader();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════════════════════════ */
+let toastTimer = null;
+
+function openModal({ src, name, variant, svg }) {
+  state.selectedItem = { src, name, variant, svg };
+
+  const displaySize = Math.max(state.filterSize * 3, 96);
+  const previewSvg = svg
+    .replace(/\s+width="[^"]*"/, ` width="${displaySize}"`)
+    .replace(/\s+height="[^"]*"/, ` height="${displaySize}"`);
+  const exportSvg = svg
+    .replace(/\s+width="[^"]*"/, ` width="${state.filterSize}"`)
+    .replace(/\s+height="[^"]*"/, ` height="${state.filterSize}"`);
+
+  // Populate modal content
+  const box = document.getElementById("modal-box");
+  box.style.background = "var(--panel)";
+  box.style.border = `1px solid ${src.color}44`;
+  box.style.boxShadow = `0 32px 80px rgba(0,0,0,.6), 0 0 0 1px ${src.color}18`;
+
+  const pill = document.getElementById("modal-lib-pill");
+  pill.style.background = src.color + "18";
+  pill.style.border = `1px solid ${src.color}44`;
+
+  document.getElementById("modal-lib-dot").style.background = src.color;
+  const nameEl = document.getElementById("modal-lib-name");
+  nameEl.textContent = src.label;
+  nameEl.style.color = src.color;
+  document.getElementById("modal-lib-license").textContent = src.license;
+
+  document.getElementById("modal-icon-name").textContent = name;
+
+  const meta = document.getElementById("modal-meta");
+  meta.innerHTML = "";
+  if (variant) {
+    const s = document.createElement("span");
+    s.textContent = `${src.id === "phosphor" ? "weight" : "variant"}: ${variant}`;
+    meta.appendChild(s);
+  }
+  const sizeMeta = document.createElement("span");
+  sizeMeta.textContent = `size: ${state.filterSize}px`;
+  meta.appendChild(sizeMeta);
+
+  document.getElementById("modal-dot-grid").style.backgroundImage =
+    `radial-gradient(${src.color}1a 1.5px, transparent 1.5px)`;
+
+  document.getElementById("modal-icon-preview").innerHTML = previewSvg;
+  document.getElementById("modal-icon-preview").style.color = src.color;
+
+  const sizePill = document.getElementById("modal-size-pill");
+  sizePill.style.background = src.color + "15";
+  sizePill.style.border = `1px solid ${src.color}33`;
+  sizePill.style.color = src.color;
+  document.getElementById("modal-size-dot").style.background = src.color;
+  document.getElementById("modal-size-label").textContent = `${state.filterSize}px`;
+
+  // Copy button default state
+  setCopyBtnDefault(src);
+
+  // Wire up copy
+  const copyBtn = document.getElementById("copy-btn");
+  copyBtn.onclick = async () => {
+    const ok = await copySvgText(exportSvg || svg);
+    if (ok) {
+      setCopyBtnCopied(src);
+      showToast("SVG copied!");
+      setTimeout(() => setCopyBtnDefault(src), 2000);
+    } else {
+      showToast("Copy failed");
+    }
+  };
+
+  // Site link
+  const siteLink = document.getElementById("modal-site-link");
+  siteLink.href = src.siteUrl;
+  siteLink.textContent = `↗ ${src.siteUrl.replace(/https?:\/\//, "")}`;
+
+  document.getElementById("modal-overlay").classList.add("open");
+  document.getElementById("toast").style.display = "none";
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.remove("open");
+  state.selectedItem = null;
+}
+
+function setCopyBtnDefault(src) {
+  const btn = document.getElementById("copy-btn");
+  btn.style.background = src.color;
+  btn.style.color = "#fff";
+  btn.style.outline = "none";
+  btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy SVG`;
+}
+
+function setCopyBtnCopied(src) {
+  const btn = document.getElementById("copy-btn");
+  btn.style.background = "var(--card)";
+  btn.style.color = src.color;
+  btn.style.outline = `1.5px solid ${src.color}`;
+  btn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = "✓ " + msg;
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, 2000);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   EVENT WIRING
+═══════════════════════════════════════════════════════════════ */
+// Search
+let searchDebounce;
+document.getElementById("search").addEventListener("input", e => {
+  state.search = e.target.value;
+  document.getElementById("search-clear").style.display = state.search ? "block" : "none";
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    updateTopbar();
+    renderGrid();
+    updateGridHeader();
+  }, 120);
+});
+
+document.getElementById("search-clear").addEventListener("click", () => {
+  state.search = "";
+  document.getElementById("search").value = "";
+  document.getElementById("search-clear").style.display = "none";
+  updateTopbar();
+  renderGrid();
+  updateGridHeader();
+});
+
+// Theme toggle
+document.getElementById("theme-btn").addEventListener("click", () => {
+  state.dark = !state.dark;
+  applyTheme();
+});
+
+// Modal close
+document.getElementById("modal-overlay").addEventListener("click", closeModal);
+document.getElementById("modal-box").addEventListener("click", e => e.stopPropagation());
+document.getElementById("modal-close").addEventListener("click", closeModal);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+/* ═══════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════ */
+applyTheme();
+updateTopbar();
+renderSidebar();
+renderGrid();
+updateGridHeader();
+</script>
+</body>
+</html>
